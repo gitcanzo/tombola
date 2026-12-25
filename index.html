@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tombola di Natale</title>
-<meta name="claude:search" content="A tombola (Italian bingo) game for phones, in Italian. Each player gets one or more random cartelle and taps numbers to cover them with beans; one person draws the 90 numbers on the tabellone, with their Smorfia names, and checks winning cards by code. Red Christmas look with cream cards.">
+<meta name="claude:search" content="A tombola (Italian bingo) game for phones, in Italian. Each player gets one or more random cartelle and taps numbers to cover them with beans; one person draws the 90 numbers on the tabellone, with their Smorfia names, and checks winning cards by code. The tabellone can be split into 6 cartelle so the caller plays too. Red Christmas look with cream cards.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Figtree:wght@400;600;800&display=swap">
 <style>
 :root{color-scheme:light;--red:#a80f22;--deep:#7c0817;--card:#fffaf0;--ink:#2b1210;--gold:#ffc93c;--green:#0d5c3f}
@@ -55,6 +55,12 @@ nav button{background:none}nav button[aria-pressed=true]{background:var(--card);
 #go{width:100%;min-height:64px;font-size:20px}
 .board{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;background:var(--deep);padding:8px;border-radius:14px}
 .board i{font-style:normal;font-weight:800;text-align:center;line-height:34px;border-radius:7px;color:#f0b6b6}
+.board.six{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:none;padding:0}
+.six section{background:var(--deep);border-radius:12px;padding:6px}
+.six section>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+.six h3{margin:0 2px 4px;font-size:14px;min-height:28px;display:flex;align-items:center;justify-content:space-between;gap:4px}
+.six .win{padding:1px 8px;font-size:13px}
+#split{width:100%;margin-bottom:12px}#split[aria-pressed=true]{background:var(--card);color:var(--ink)}
 .board i.on{background:var(--card);color:var(--ink)}.board i.last{background:var(--gold);color:var(--ink)}
 form.row input{background:#fff;color:var(--ink);text-transform:uppercase}
 </style>
@@ -62,6 +68,7 @@ form.row input{background:#fff;color:var(--ink);text-transform:uppercase}
 <p>Lo usa solo chi chiama i numeri, ad alta voce.</p>
 <div class="draw"><div class="ball"><span class="big" id="num">–</span></div>
 <div><div id="name" aria-live="polite"></div><p id="info"></p><button class="main" id="go">Estrai</button></div></div>
+<button id="split" aria-pressed="false">Dividi in 6 cartelle</button>
 <div class="board" id="board"></div>
 <div class="row"><button id="undo">Annulla l’ultimo</button><button id="reset">Nuova partita</button></div>
 <h2>Controlla una vincita</h2>
@@ -101,12 +108,19 @@ function drawCards(){
   $('cards').innerHTML=st.cards.map((c,i)=>{const g=grid(c.code),b=best(g,c.on);
     return `<section class="cartella"><div class="head"><span class="code">${c.code}</span>${b?`<span class="win">${b}</span>`:''}<button data-del="${i}">Elimina</button></div>${cells(g,c.on,'button',i)}</section>`}).join('');
 }
+// The tabellone's own 6 cartelle: 3 rows of 5, two side by side
+const SIX=[0,1,2,3,4,5].map(k=>[0,1,2].map(r=>[1,2,3,4,5].map(n=>n+(k%2)*5+(Math.floor(k/2)*3+r)*10)));
 function drawBoard(){
   const d=st.drawn,l=d[d.length-1];
   $('num').textContent=l||'–';$('name').textContent=l?S[l-1]:'Pronti?';
   $('info').textContent=d.length?`Usciti ${d.length} su 90${d.length>1?'. Prima: '+d.slice(-4,-1).reverse().join(', '):''}`:'90 numeri nel panariello';
   $('go').disabled=d.length>89;$('undo').disabled=!l;
-  $('board').innerHTML=Array.from({length:90},(_,i)=>`<i class="${i+1===l?'last':d.includes(i+1)?'on':''}">${i+1}</i>`).join('');
+  const cell=n=>`<i class="${n===l?'last':d.includes(n)?'on':''}">${n}</i>`;
+  $('split').setAttribute('aria-pressed',!!st.split);$('split').textContent=st.split?'Unisci il tabellone':'Dividi in 6 cartelle';
+  $('board').classList.toggle('six',!!st.split);
+  $('board').innerHTML=st.split?SIX.map((g,i)=>{const b=best(g,d);
+    return `<section><h3>Cartella ${i+1}${b?`<span class="win">${b}</span>`:''}</h3><div>${g.flat().map(cell).join('')}</div></section>`}).join('')
+    :Array.from({length:90},(_,i)=>cell(i+1)).join('');
 }
 function sure(b,f){
   if(b.dataset.ok){clearTimeout(+b.dataset.ok);delete b.dataset.ok;b.textContent=b.dataset.t;f();return}
@@ -124,6 +138,7 @@ $('cards').onclick=e=>{
 };
 $('add').onclick=()=>{st.cards.push(newCard());save();drawCards();$('cards').lastChild.scrollIntoView({block:'center'})};
 $('clear').onclick=e=>sure(e.currentTarget,()=>{st.cards.forEach(c=>c.on=[]);save();drawCards()});
+$('split').onclick=()=>{st.split=!st.split;save();drawBoard()};
 let lastTap=0;
 $('go').onclick=()=>{
   if(Date.now()-lastTap<600)return;lastTap=Date.now(); // ignore double taps
